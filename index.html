@@ -95,7 +95,7 @@ function buildPianos() {
   prevWhite = new Uint8Array(W * R);
   layout();
   const starts = rows.reduce((n, r) => n + r.white.filter(w => w.start).length, 0);
-  $('msg').textContent = `${starts} pianos · ${R} filas · ${W * R} teclas blancas · ${NOTES.length} notas MIDI sacadas del audio`;
+  $('msg').textContent = `${starts} pianos · ${R} filas · ${W * R} teclas blancas · ${NOTES.length} notas del arreglo MIDI, todas en piano`;
 }
 
 function layout() {
@@ -177,12 +177,13 @@ const midiName = p => Tone.Frequency(p, 'midi').toNote();
 function playSound(onsets) {
   const mode = $('sound').value, t = vid.currentTime;
   vid.muted = !(mode === 'orig' || mode === 'both');
+  vid.volume = mode === 'both' ? 0.25 : 1;          // en "Ambos" la canción original va bajita
   if (!piano || !piano.loaded || vid.paused) { lastT = t; return; }
   if (t < lastT || t - lastT > 0.5) lastT = t;          // salto en la barra: no tocar todo de golpe
   if (mode === 'midi' || mode === 'both') {
     for (const [s, d, p, v] of NOTES) {
       if (s > t) break;
-      if (s > lastT) piano.triggerAttackRelease(midiName(p), Math.max(0.15, d), undefined, (v / 127) * (mode === 'both' ? 0.5 : 0.9));
+      if (s > lastT) piano.triggerAttackRelease(midiName(p), d, undefined, v / 127);
     }
   }
   if (mode === 'chaos' && onsets.length && performance.now() - lastChaos > 60) {
