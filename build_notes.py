@@ -55,21 +55,44 @@ hop = 256
 S = np.abs(librosa.stft(y, n_fft=1024, hop_length=hop))
 freqs = librosa.fft_frequencies(sr=sr, n_fft=1024)
 low = band_onsets(S, freqs, 20, 150, sr, hop)
+mid = band_onsets(S, freqs, 150, 2000, sr, hop, delta=0.2)
+high = band_onsets(S, freqs, 5000, 11000, sr, hop, delta=0.2)
 kicks = [n.start + OFFSET for i in m.instruments if i.is_drum for n in i.notes if n.start + OFFSET < INTRO_END]
 
-hits = sorted(set(round(t, 2) for t in list(low) + kicks))
-dedup = []
-for t in hits:  # the MIDI kick and the detected low hits are the same drum
-    if not dedup or t - dedup[-1] > 0.06:
-        dedup.append(t)
-# Percussion kept simple: one short low D# on every beat (138 BPM, beat 1 = song start).
-# Clusters imitating kick/snare/hats sounded bad on piano.
+# Intro rhythm, one bar = 16 sixteenths (138 BPM, beat 1 = song start). Bar pattern as heard:
+#   x i x i x i x x x x  -> six 8ths alternating kick/snare, then four 16ths on beat 4
+# x = low D#, i = A# (a 5th up). Onset detection on the audio was too noisy to use hit by hit;
+# it does confirm kick on beat 1 and a 16th fill on beat 4 of each bar.
 BEAT = 60 / 138
-t = OFFSET
-while t < INTRO_END:
-    bar_start = round((t - OFFSET) / BEAT) % 4 == 0
-    notes.append([round(t, 3), 0.15, 39, 80 if bar_start else 55, 4])
-    t += BEAT
+Q = BEAT / 4
+BAR = [(0, "x"), (2, "i"), (4, "x"), (6, "i"), (8, "x"), (10, "i"),
+       (12, "x"), (13, "x"), (14, "x"), (15, "x")]
+PITCH = {"x": 39, "i": 46}
+ROLL_START, ROLL_END = OFFSET + 5 * 16 * Q, OFFSET + 8 * 16 * Q  # bars 6-8: the MIDI kick roll
+
+
+def pattern_bar(bar, vel):
+    t0 = OFFSET + bar * 16 * Q
+    for k, hit in BAR:
+        accent = 1.0 if k in (0, 8) else 0.8
+        notes.append([round(t0 + k * Q, 3), 0.12, PITCH[hit], int(vel * accent), 4])
+
+
+bar = 0
+while OFFSET + bar * 16 * Q < INTRO_END - 0.1:
+    t0 = OFFSET + bar * 16 * Q
+    if ROLL_START <= t0 < ROLL_END:
+        pass  # covered by the kick roll below
+    else:
+        pattern_bar(bar, 80 if t0 < ROLL_START else 62)  # softer once the pad comes in
+    bar += 1
+# build-up: the MIDI kick plays straight 16ths here; on piano 8ths read better, growing louder
+for t in kicks:
+    k = round((t - OFFSET) / Q)
+    if ROLL_START - Q / 2 <= t < ROLL_END - Q / 2 and k % 2 == 0:
+        grow = (t - ROLL_START) / (ROLL_END - ROLL_START)
+        notes.append([round(OFFSET + k * Q, 3), 0.12, 39, int(55 + 35 * grow), 4])
+dedup = sorted(set(list(low) + kicks))
 
 bp = pretty_midi.PrettyMIDI("bad_apple.mid")  # basic-pitch transcription of the audio
 bp_notes = [n for i in bp.instruments for n in i.notes]
@@ -79,12 +102,12 @@ for t in dedup:  # basic-pitch hears the intro drums as low notes (C2, D2, E2…
 intro = sorted((n.start, n.end, n.pitch, n.velocity) for n in bp_notes if id(n) not in used
                and 1.0 < n.start < INTRO_END - 0.05 and 30 <= n.pitch <= 84 and n.velocity >= 30)
 # basic-pitch hears the intro's held synth notes as the same key hit over and over:
-# merge repeats of a pitch into one long note that lingers (up to 3.5 s)
+# merge close repeats of a pitch into one held note (up to 1.2 s; longer lingered too much)
 held = {}
 merged = []
 for start, end, pitch, vel in intro:
     cur = held.get(pitch)
-    if cur and start - cur[1] < 0.6 and end - cur[0] < 3.5:
+    if cur and start - cur[1] < 0.25 and end - cur[0] < 1.2:
         cur[1] = max(cur[1], end)
         cur[3] = max(cur[3], vel)
         continue
@@ -93,7 +116,7 @@ for start, end, pitch, vel in intro:
     merged.append(cur)
 for start, end, pitch, vel in merged:
     part = 3 if pitch < 53 else 1
-    notes.append([round(start, 3), round(min(max(end - start, 0.3), 3.5), 3), pitch,
+    notes.append([round(start, 3), round(min(max(end - start, 0.2), 1.2), 3), pitch,
                   min(100, int(vel * 0.85)), part])
 
 notes.sort()
