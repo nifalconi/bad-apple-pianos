@@ -39,6 +39,7 @@
   <label><input id="glow" type="checkbox" checked> Color MIDI notes</label>
   <span id="legend"></span>
   <label><input id="inv" type="checkbox"> Invert</label>
+  <label><input id="drumsOn" type="checkbox"> Piano drums (intro)</label>
   <button id="reroll">🎲 New pianos</button>
 </div>
 <div id="stage"><canvas id="cv"></canvas></div>
@@ -168,7 +169,7 @@ function draw() {
       const i = r * W + x;
       if (down && !prevWhite[i]) onsets.push(w.pitch);
       prevWhite[i] = down;
-      const lit = glow.has(w.pitch), drum = $('glow').checked && percHit(glowAll, w);
+      const lit = glow.has(w.pitch), drum = $('glow').checked && $('drumsOn').checked && percHit(glowAll, w);
       ctx.fillStyle = drum ? (down ? PERC.whiteDown : PERC.white)
                     : lit ? (down ? c.whiteDown : c.white) : (down ? '#1c1b22' : '#eee9dc');
       const dy = down ? kh * 0.06 : 0;
@@ -198,8 +199,8 @@ function makePiano() {
   piano = new Tone.Sampler({ urls, baseUrl: base, release: 1 }).toDestination();
   piano.volume.value = -6;
   // same piano, but the dampers drop almost instantly: short, dry hits that work as drums
-  drums = new Tone.Sampler({ urls, baseUrl: base, release: 0.04 }).toDestination();
-  drums.volume.value = -4;
+  drums = new Tone.Sampler({ urls, baseUrl: base, release: 0.12 }).toDestination();
+  drums.volume.value = -14;
 }
 const midiName = p => Tone.Frequency(p, 'midi').toNote();
 
@@ -213,6 +214,7 @@ function playSound(onsets) {
     for (const [s, d, p, v, part] of NOTES) {
       if (s > t) break;
       if (s <= lastT) continue;
+      if (part === PERC_PART && !$('drumsOn').checked) continue;
       const inst = part === PERC_PART && drums && drums.loaded ? drums : piano;
       inst.triggerAttackRelease(midiName(p), d, undefined, v / 127);
     }

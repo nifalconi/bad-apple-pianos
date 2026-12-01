@@ -68,13 +68,12 @@ for t in hits:  # the MIDI kick and the detected low hits are the same drum
         dedup.append(t)
 # Piano as a drum kit (like prepared/percussive piano playing). The page plays part 4 on a
 # separate sampler with dampers that cut fast, so these sound like hits, not notes.
-for t in mid:                        # snare: forearm slap, a dozen adjacent keys around middle C
-    if not near(t, dedup):
-        for p in range(60, 72):
-            notes.append([round(float(t), 3), 0.06, p, 42, 4])
+for t in mid:                        # snare: small slap, 4 adjacent keys around middle C
+    if not near(t, dedup):              # (a 12-key slap was far too loud)
+        for p in (60, 61, 63, 65):
+            notes.append([round(float(t), 3), 0.06, p, 28, 4])
 for t in high:                       # hi-hat / cymbal: the two top keys, tiny and quiet
-    for p in (107, 108):
-        notes.append([round(float(t), 3), 0.05, p, 45, 4])
+    notes.append([round(float(t), 3), 0.05, 108, 25, 4])
 
 bp = pretty_midi.PrettyMIDI("bad_apple.mid")  # basic-pitch transcription of the audio
 bp_notes = [n for i in bp.instruments for n in i.notes]
@@ -84,9 +83,9 @@ for t in dedup:  # kick: fist on the lowest keys. basic-pitch hears these drums 
     tom = [n for n in bp_notes if abs(n.start - t) < 0.06 and n.pitch < 48]
     used.update(id(n) for n in tom)
     base = 21 + max(0, min(8, (tom[0].pitch - 36) if tom else 3))
-    for p in (base, base + 1, base + 2, base + 3):
-        notes.append([round(t, 3), 0.1, p, 105, 4])
-    notes.append([round(t, 3), 0.1, base + 12, 70, 4])
+    for p in (base, base + 1):
+        notes.append([round(t, 3), 0.1, p, 70, 4])
+    notes.append([round(t, 3), 0.1, base + 12, 45, 4])
 for n in bp_notes:
     if id(n) in used:
         continue
