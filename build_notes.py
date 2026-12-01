@@ -76,13 +76,25 @@ bp_notes = [n for i in bp.instruments for n in i.notes]
 used = set()
 for t in dedup:  # basic-pitch hears the intro drums as low notes (C2, D2, E2…): skip those
     used.update(id(n) for n in bp_notes if abs(n.start - t) < 0.06 and n.pitch < 48)
-for n in bp_notes:
-    if id(n) in used:
+intro = sorted((n.start, n.end, n.pitch, n.velocity) for n in bp_notes if id(n) not in used
+               and 1.0 < n.start < INTRO_END - 0.05 and 30 <= n.pitch <= 84 and n.velocity >= 30)
+# basic-pitch hears the intro's held synth notes as the same key hit over and over:
+# merge repeats of a pitch into one long note that lingers (up to 3.5 s)
+held = {}
+merged = []
+for start, end, pitch, vel in intro:
+    cur = held.get(pitch)
+    if cur and start - cur[1] < 0.6 and end - cur[0] < 3.5:
+        cur[1] = max(cur[1], end)
+        cur[3] = max(cur[3], vel)
         continue
-    if 1.0 < n.start < INTRO_END - 0.05 and 30 <= n.pitch <= 84 and n.velocity >= 30:
-        part = 3 if n.pitch < 53 else 1
-        notes.append([round(n.start, 3), round(min(max(n.end - n.start, 0.12), 1.5), 3), n.pitch,
-                      min(110, int(n.velocity * 0.9)), part])
+    cur = [start, end, pitch, vel]
+    held[pitch] = cur
+    merged.append(cur)
+for start, end, pitch, vel in merged:
+    part = 3 if pitch < 53 else 1
+    notes.append([round(start, 3), round(min(max(end - start, 0.3), 3.5), 3), pitch,
+                  min(100, int(vel * 0.85)), part])
 
 notes.sort()
 
