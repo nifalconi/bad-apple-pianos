@@ -6,14 +6,29 @@
 <title>Bad Apple!! on pianos</title>
 <style>
   html, body { margin: 0; height: 100%; background: #0d0d10; color: #ddd; font: 13px system-ui, sans-serif; overflow: hidden; }
-  #bar { position: fixed; left: 0; right: 0; top: 0; display: flex; gap: 12px; align-items: center; flex-wrap: wrap;
-         padding: 8px 12px; background: #16161bcc; backdrop-filter: blur(6px); z-index: 2; transition: opacity .4s; }
+  #bar { position: fixed; left: 0; right: 0; top: 0; display: flex; gap: 12px; align-items: center;
+         padding: 8px 14px; background: #16161bcc; backdrop-filter: blur(6px); z-index: 3; transition: opacity .4s; }
   #bar.hide { opacity: 0; }
-  #bar label { display: flex; gap: 6px; align-items: center; white-space: nowrap; }
   button, select { background: #26262e; color: #eee; border: 1px solid #3a3a44; border-radius: 6px; padding: 5px 10px; font: inherit; cursor: pointer; }
-  button.main { background: #e8e2d4; color: #111; font-weight: 600; }
+  button.main { background: #e8e2d4; color: #111; font-weight: 600; min-width: 84px; }
   #seek { flex: 1; min-width: 160px; }
-  #t { font-variant-numeric: tabular-nums; min-width: 84px; }
+  input[type=range], input[type=checkbox] { accent-color: #e8e2d4; }
+  #t { font-variant-numeric: tabular-nums; min-width: 84px; opacity: .8; }
+  #gear.open { background: #3a3a44; }
+  /* settings panel */
+  #panel { position: fixed; right: 14px; z-index: 3; width: 290px; padding: 14px 16px; border-radius: 10px;
+           background: #1b1b21f2; border: 1px solid #33333d; box-shadow: 0 10px 30px #0008; display: none; }
+  #panel.open { display: block; }
+  #panel h4 { margin: 12px 0 6px; font-size: 11px; font-weight: 600; letter-spacing: .8px; text-transform: uppercase; opacity: .5; }
+  #panel h4:first-child { margin-top: 0; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 6px 0; }
+  .row select, .row input[type=range] { width: 160px; }
+  .seg { display: flex; width: 100%; border: 1px solid #3a3a44; border-radius: 7px; overflow: hidden; }
+  .seg button { flex: 1; border: 0; border-radius: 0; background: transparent; padding: 7px 6px; opacity: .65; }
+  .seg button.on { background: #e8e2d4; color: #111; opacity: 1; font-weight: 600; }
+  .hint { font-size: 11px; opacity: .45; margin-top: 2px; }
+  #msg { font-size: 11px; opacity: .4; margin-top: 12px; }
+  #reroll { width: 100%; margin-top: 4px; }
   #stage { position: absolute; inset: 0; display: grid; place-items: center; }
   canvas { display: block; }
   /* live legend: always visible (the bar hides while playing); each part lights up when it plays */
@@ -22,40 +37,46 @@
                   opacity: .35; transition: opacity .08s; }
   #legend .chip { width: 64px; height: 8px; border-radius: 4px; transform-origin: center; }
   #legend .on { opacity: 1; }
-  #msg { position: fixed; bottom: 10px; left: 12px; opacity: .55; font-size: 12px; }
   video { display: none; }
 </style>
 </head>
 <body>
 <div id="bar">
   <button id="play" class="main">▶ Play</button>
-  <label>Mode
-    <select id="mode">
-      <option value="2">2 · Lights draw the image</option>
-      <option value="1">1 · Pressed keys draw the image</option>
-    </select>
-  </label>
   <input id="seek" type="range" min="0" max="1000" value="0">
   <span id="t">0:00 / 0:00</span>
-  <label>Sound
+  <button id="gear" title="Settings">⚙ Settings</button>
+</div>
+<div id="panel">
+  <h4>Mode</h4>
+  <div class="seg" id="modeSeg">
+    <button data-mode="lights" class="on">1 · Lights</button>
+    <button data-mode="keys">2 · Pressed keys</button>
+  </div>
+  <div class="hint" id="modeHint"></div>
+  <input type="hidden" id="mode" value="lights">
+
+  <h4>Sound</h4>
+  <div class="row"><span>Play</span>
     <select id="sound">
       <option value="midi">Pianos (MIDI)</option>
       <option value="orig">Original audio</option>
       <option value="both">Both</option>
       <option value="chaos">The image plays (chaos)</option>
-    </select>
-  </label>
-  <label>Keys per row <input id="cols" type="range" min="40" max="220" value="128"><span id="colsv">128</span></label>
-  <label><input id="glow" type="checkbox" checked> Color MIDI notes</label>
-  <label><input id="inv" type="checkbox"> Invert</label>
-  <label>Drum look
+    </select></div>
+  <div class="row"><span>Drums look</span>
     <select id="drumLook">
-      <option value="frame">Line under each piano</option>
-      <option value="soft">Soft tint on 1 key</option>
+      <option value="soft">Tint on 1 key</option>
+      <option value="frame">Line under pianos</option>
       <option value="none">Nothing</option>
-    </select>
-  </label>
+    </select></div>
+
+  <h4>Picture</h4>
+  <div class="row"><span>Keys per row <b id="colsv">128</b></span><input id="cols" type="range" min="40" max="220" value="128"></div>
+  <div class="row"><label><input id="inv" type="checkbox"> Invert image</label></div>
+  <div class="row" id="glowRow"><label><input id="glow" type="checkbox" checked> Color the notes being played</label></div>
   <button id="reroll">🎲 New pianos</button>
+  <div id="msg">loading…</div>
 </div>
 <div id="legend"></div>
 <div id="stage"><canvas id="cv"></canvas></div>
@@ -88,7 +109,12 @@ const PARTS = [
 // percussion is shown without covering the image: a fading line under every piano
 // (full width on the kick, middle third on claps/congas), or a soft tint on one key
 const PERC = { name: 'Percussion', white: '#fff27a', rgb: '255,242,122' };
-const DRUM_FADE = 0.18;  // seconds
+const DRUM_FADE = 0.22;  // seconds
+// drum hit on one key: solid yellow with a white-hot core, fading out
+function drumTint(x, y, w, h, a) {
+  ctx.fillStyle = `rgba(${PERC.rgb},${0.9 * a})`; ctx.fillRect(x, y, w, h);
+  ctx.fillStyle = `rgba(255,255,255,${0.7 * a})`; ctx.fillRect(x + w * 0.2, y + h * 0.15, w * 0.6, h * 0.7);
+}
 const PERC_PART = 4;
 const partOfRow = r => PARTS.findIndex(p => r / R >= p.rows[0] && r / R < p.rows[1]);
 
@@ -135,6 +161,7 @@ function buildPianos() {
 function layout() {
   const top = $('bar').offsetHeight;
   $('legend').style.top = top + 'px';
+  $('panel').style.top = top + 6 + 'px';
   $('stage').style.top = top + $('legend').offsetHeight + 'px';
   const availW = innerWidth - 16, availH = innerHeight - top - $('legend').offsetHeight - 16;
   keyW = Math.min(availW / W, availH / (R * KEY_ASPECT));
@@ -232,7 +259,10 @@ function drawMode2(px, glowAll, drumLook) {
       }
       ctx.fillStyle = fill;
       ctx.fillRect(x * keyW + (w.start ? 1.5 : 0.5), y + dy, keyW - (w.start ? 2 : 1), kh - dy);
-      if (drumLook === 'frame') {
+      if (drumLook === 'soft') {
+        const a = w.k === 0 ? glowAll.kick : w.k === Math.floor(w.len / 2) ? glowAll.other : 0;
+        if (a > 0) drumTint(x * keyW + 0.5, y + dy, keyW - 1, kh - dy, a);
+      } else if (drumLook === 'frame') {
         const third = w.len / 3, inMid = w.k >= third && w.k < 2 * third;
         const a = Math.max(glowAll.kick, inMid ? glowAll.other * 0.7 : 0);
         if (a > 0) { ctx.fillStyle = `rgba(${PERC.rgb},${0.9 * a})`; ctx.fillRect(x * keyW, y + kh, keyW, gap); }
@@ -255,7 +285,7 @@ function draw() {
   if (!$('glow').checked) PARTS.forEach((_, i) => glowAll[i].clear());   // mode 1: hide part colors on keys
   const drumLook = $('drumLook').value;
   updateLegend(glowAll);
-  if ($('mode').value === '2') { drawMode2(px, glowAll, drumLook); return []; }
+  if ($('mode').value === 'lights') { drawMode2(px, glowAll, drumLook); return []; }
   const gap = Math.max(1, rowH * 0.14), kh = rowH - gap, bw = keyW * 0.62, bh = kh * 0.6;
   const onsets = [];
   ctx.fillStyle = '#0d0d10'; ctx.fillRect(0, 0, W * keyW, R * rowH);
@@ -274,7 +304,7 @@ function draw() {
       ctx.fillRect(x * keyW + (w.start ? 1.5 : 0.5), y + dy, keyW - (w.start ? 2 : 1), kh - dy);
       if (drumLook === 'soft') {
         const a = w.k === 0 ? glowAll.kick : w.k === Math.floor(w.len / 2) ? glowAll.other : 0;
-        if (a > 0) { ctx.fillStyle = `rgba(${PERC.rgb},${0.45 * a})`; ctx.fillRect(x * keyW + 0.5, y + dy, keyW - 1, kh - dy); }
+        if (a > 0) drumTint(x * keyW + 0.5, y + dy, keyW - 1, kh - dy, a);
       } else if (drumLook === 'frame') {
         // the gap under the keys is not part of the image, so the image stays clean
         const third = w.len / 3, inMid = w.k >= third && w.k < 2 * third;
@@ -359,7 +389,21 @@ addEventListener('resize', layout);
 addEventListener('keydown', e => { if (e.code === 'Space') { e.preventDefault(); $('play').click(); } });
 let hideTimer;
 addEventListener('mousemove', () => { $('bar').classList.remove('hide'); clearTimeout(hideTimer);
-  hideTimer = setTimeout(() => !vid.paused && $('bar').classList.add('hide'), 2500); });
+  hideTimer = setTimeout(() => !vid.paused && !$('panel').classList.contains('open') && $('bar').classList.add('hide'), 2500); });
+// settings panel
+$('gear').onclick = () => { $('panel').classList.toggle('open'); $('gear').classList.toggle('open'); };
+const MODE_HINT = {
+  lights: 'The music lights up the image in each part\'s color.',
+  keys: 'Keys go down to draw the image; played notes glow on top.',
+};
+function setMode(m) {
+  $('mode').value = m;
+  document.querySelectorAll('#modeSeg button').forEach(b => b.classList.toggle('on', b.dataset.mode === m));
+  $('modeHint').textContent = MODE_HINT[m];
+  $('glowRow').style.display = m === 'keys' ? '' : 'none';   // only matters in the pressed-keys mode
+}
+document.querySelectorAll('#modeSeg button').forEach(b => b.onclick = () => setMode(b.dataset.mode));
+setMode('lights');
 vid.onended = () => { $('play').textContent = '▶ Play'; };
 
 $('legend').innerHTML = [...PARTS, PERC].map((p, i) =>
