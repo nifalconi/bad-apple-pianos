@@ -4,7 +4,8 @@ A wall of ~180 pianos (rows of 2–5 octave pianos, each starting on a different
 Every key is a pixel: it gets pressed when the video is black at that spot. Keys sounding in the song light up pink.
 
 - `python3 serve.py` → http://localhost:8765 (use this server: `python -m http.server` can't seek the video).
-- `bad_apple_arreglo.mid`: hand-made arrangement (midis101.com, 138 BPM) with vocals, guitars, bass and drums. `notes.js` turns all of it into piano: no drums, per-instrument volume (melody loudest), shifted +1.35 s to where the song starts in the video (measured by matching the MIDI notes against the audio).
+- `bad_apple_arreglo.mid`: hand-made arrangement (midis101.com, 138 BPM) with vocals, guitars, bass and drums. `build_notes.py` turns it into `notes.js`: every pitched track on piano (no drums), grouped into 4 parts — melody, harmony, guitars, bass — each with its own volume, shifted +1.35 s to where the song starts in the video. Three tracks in that MIDI were written in the wrong key (vocal harmony and synth pad a 5th off, bass a 5th off and an octave high); the script fixes them. Shifts were measured by comparing each track's chroma with the real audio.
+- Each part plays on its own band of the wall (melody on top, bass at the bottom), with its own color, and those pianos are tuned to that part's range.
 - `bad_apple.mid`: first attempt, the audio transcribed to MIDI with basic-pitch. It sounded bad (instruments and drums become false notes); kept for reference only.
 - In "Both" mode the original song plays at 25% volume so the piano stands out.
 - Piano sound: Salamander samples downloaded from the internet (Tone.js). MIDI mode needs a connection.

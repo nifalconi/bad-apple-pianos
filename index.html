@@ -16,6 +16,8 @@
   #t { font-variant-numeric: tabular-nums; min-width: 84px; }
   #stage { position: absolute; inset: 0; display: grid; place-items: center; }
   canvas { display: block; }
+  #legend { display: flex; gap: 10px; }
+  #legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
   #msg { position: fixed; bottom: 10px; left: 12px; opacity: .55; font-size: 12px; }
   video { display: none; }
 </style>
@@ -35,6 +37,7 @@
   </label>
   <label>Keys per row <input id="cols" type="range" min="40" max="220" value="128"><span id="colsv">128</span></label>
   <label><input id="glow" type="checkbox" checked> Color MIDI notes</label>
+  <span id="legend"></span>
   <label><input id="inv" type="checkbox"> Invert</label>
   <button id="reroll">🎲 New pianos</button>
 </div>
@@ -58,6 +61,14 @@ const sampleCv = document.createElement('canvas');
 const sctx = sampleCv.getContext('2d', { willReadFrequently: true });
 const $ = id => document.getElementById(id);
 const NOTES = window.NOTES || [];
+// each part of the song plays on its own band of pianos (top to bottom)
+const PARTS = [
+  { name: 'Melody',  rows: [0.00, 0.22], lo: 49, hi: 67, white: '#ff6fa5', whiteDown: '#c2185b', black: '#ff2d7a', blackDown: '#7a0f3a' },
+  { name: 'Harmony', rows: [0.22, 0.42], lo: 40, hi: 69, white: '#ffc46b', whiteDown: '#b8741a', black: '#ff9f1c', blackDown: '#6e4210' },
+  { name: 'Guitars', rows: [0.42, 0.78], lo: 35, hi: 69, white: '#6fe3ff', whiteDown: '#1786a8', black: '#1fc8f0', blackDown: '#0d4f63' },
+  { name: 'Bass',    rows: [0.78, 1.01], lo: 35, hi: 52, white: '#b99bff', whiteDown: '#6a3fd1', black: '#9466ff', blackDown: '#3b2380' },
+];
+const partOfRow = r => PARTS.findIndex(p => r / R >= p.rows[0] && r / R < p.rows[1]);
 
 let W = 128, R = 0, seed = 7;
 let rows = [];          // rows[r] = { white: [{pitch, start}], black: [pitch|-1] }
@@ -78,9 +89,10 @@ function buildPianos() {
       let len = 14 + Math.floor(rand() * 26);           // 2 to 5 octaves
       if (W - x - len < 7) len = W - x;                  // no tiny leftover pianos at the end
       const s = Math.floor(rand() * 7);                  // starts on C, D, E, F…
-      const span = Math.ceil((s + len) / 7);
-      const maxOct = Math.max(1, 8 - span);
-      const oct = 1 + Math.floor(rand() * Math.min(5, maxOct));
+      // pick the octave that puts this piano's middle on its part's range
+      const part = PARTS[partOfRow(r)], target = (part.lo + part.hi) / 2 + (rand() - 0.5) * 8;
+      const mid = s + len / 2;
+      const oct = Math.max(0, Math.round((target - 12 - 12 * (mid / 7)) / 12));
       for (let k = 0; k < len; k++) {
         const idx = s + k, letter = idx % 7, o = oct + Math.floor(idx / 7);
         const pitch = 12 * (o + 1) + WHITE_STEPS[letter];
@@ -89,7 +101,7 @@ function buildPianos() {
       }
       x += len;
     }
-    rows.push({ white, black });
+    rows.push({ white, black, part: partOfRow(r) });
   }
   sampleCv.width = W * 4; sampleCv.height = R * 4;
   prevWhite = new Uint8Array(W * R);
@@ -123,21 +135,21 @@ function dark(px, x, y) {
 
 // ---------- MIDI notes sounding now ----------
 function activePitches(t) {
-  const on = new Set();
-  for (const [s, d, p] of NOTES) { if (s > t) break; if (t < s + d) on.add(p); }
+  const on = PARTS.map(() => new Set());
+  for (const [s, d, p, , part] of NOTES) { if (s > t) break; if (t < s + d) on[part].add(p); }
   return on;
 }
 
 // ---------- drawing ----------
 function draw() {
   const px = vid.readyState >= 2 ? sample() : null;
-  const glow = $('glow').checked ? activePitches(vid.currentTime) : new Set();
+  const glowAll = $('glow').checked ? activePitches(vid.currentTime) : PARTS.map(() => new Set());
   const gap = Math.max(1, rowH * 0.14), kh = rowH - gap, bw = keyW * 0.62, bh = kh * 0.6;
   const onsets = [];
   ctx.fillStyle = '#0d0d10'; ctx.fillRect(0, 0, W * keyW, R * rowH);
 
   for (let r = 0; r < R; r++) {
-    const { white, black } = rows[r], y = r * rowH;
+    const { white, black } = rows[r], y = r * rowH, glow = glowAll[rows[r].part], c = PARTS[rows[r].part];
     for (let x = 0; x < W; x++) {
       const w = white[x];
       const down = px ? dark(px, 4 * x + 2, 4 * r + 3) : false;
@@ -145,7 +157,7 @@ function draw() {
       if (down && !prevWhite[i]) onsets.push(w.pitch);
       prevWhite[i] = down;
       const lit = glow.has(w.pitch);
-      ctx.fillStyle = lit ? (down ? '#c2185b' : '#ff6fa5') : (down ? '#1c1b22' : '#eee9dc');
+      ctx.fillStyle = lit ? (down ? c.whiteDown : c.white) : (down ? '#1c1b22' : '#eee9dc');
       const dy = down ? kh * 0.06 : 0;
       ctx.fillRect(x * keyW + (w.start ? 1.5 : 0.5), y + dy, keyW - (w.start ? 2 : 1), kh - dy);
     }
@@ -154,7 +166,7 @@ function draw() {
       if (p < 0) continue;
       const down = px ? dark(px, 4 * x + 4, 4 * r + 1) : false;
       const lit = glow.has(p);
-      ctx.fillStyle = lit ? (down ? '#7a0f3a' : '#ff2d7a') : (down ? '#5a5866' : '#111');
+      ctx.fillStyle = lit ? (down ? c.blackDown : c.black) : (down ? '#5a5866' : '#111');
       ctx.fillRect((x + 1) * keyW - bw / 2, y, bw, bh * (down ? 0.94 : 1));
     }
   }
@@ -223,6 +235,7 @@ addEventListener('mousemove', () => { $('bar').classList.remove('hide'); clearTi
   hideTimer = setTimeout(() => !vid.paused && $('bar').classList.add('hide'), 2500); });
 vid.onended = () => { $('play').textContent = '▶ Play'; };
 
+$('legend').innerHTML = PARTS.map(p => `<span><i style="background:${p.white}"></i>${p.name}</span>`).join('');
 buildPianos();
 loop();
 </script>
