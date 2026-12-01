@@ -5,8 +5,7 @@ Some tracks in this MIDI are written in the wrong key: shifts below were measure
 each track's chroma against the real audio (consistent across the whole song).
 
 The arrangement is almost empty before the vocals start (29 s), so the intro is filled from the
-real audio: drum hits found with onset detection (played as piano "percussion") plus the notes
-basic-pitch heard there (bad_apple.mid).
+real audio: the notes basic-pitch heard there (bad_apple.mid), plus a simple low beat.
 """
 import json
 import subprocess
@@ -56,36 +55,27 @@ hop = 256
 S = np.abs(librosa.stft(y, n_fft=1024, hop_length=hop))
 freqs = librosa.fft_frequencies(sr=sr, n_fft=1024)
 low = band_onsets(S, freqs, 20, 150, sr, hop)
-mid = band_onsets(S, freqs, 150, 2000, sr, hop, delta=0.2)
-high = band_onsets(S, freqs, 5000, 11000, sr, hop, delta=0.2)
 kicks = [n.start + OFFSET for i in m.instruments if i.is_drum for n in i.notes if n.start + OFFSET < INTRO_END]
 
-near = lambda t, ts, w=0.06: any(abs(t - u) < w for u in ts)
 hits = sorted(set(round(t, 2) for t in list(low) + kicks))
 dedup = []
 for t in hits:  # the MIDI kick and the detected low hits are the same drum
     if not dedup or t - dedup[-1] > 0.06:
         dedup.append(t)
-# Piano as a drum kit (like prepared/percussive piano playing). The page plays part 4 on a
-# separate sampler with dampers that cut fast, so these sound like hits, not notes.
-for t in mid:                        # snare: small slap, 4 adjacent keys around middle C
-    if not near(t, dedup):              # (a 12-key slap was far too loud)
-        for p in (60, 61, 63, 65):
-            notes.append([round(float(t), 3), 0.06, p, 28, 4])
-for t in high:                       # hi-hat / cymbal: the two top keys, tiny and quiet
-    notes.append([round(float(t), 3), 0.05, 108, 25, 4])
+# Percussion kept simple: one short low D# on every beat (138 BPM, beat 1 = song start).
+# Clusters imitating kick/snare/hats sounded bad on piano.
+BEAT = 60 / 138
+t = OFFSET
+while t < INTRO_END:
+    bar_start = round((t - OFFSET) / BEAT) % 4 == 0
+    notes.append([round(t, 3), 0.15, 39, 80 if bar_start else 55, 4])
+    t += BEAT
 
 bp = pretty_midi.PrettyMIDI("bad_apple.mid")  # basic-pitch transcription of the audio
 bp_notes = [n for i in bp.instruments for n in i.notes]
 used = set()
-for t in dedup:  # kick: fist on the lowest keys. basic-pitch hears these drums as C2, D2, E2…,
-    # so the cluster follows that contour, moved to the bottom of the keyboard
-    tom = [n for n in bp_notes if abs(n.start - t) < 0.06 and n.pitch < 48]
-    used.update(id(n) for n in tom)
-    base = 21 + max(0, min(8, (tom[0].pitch - 36) if tom else 3))
-    for p in (base, base + 1):
-        notes.append([round(t, 3), 0.1, p, 70, 4])
-    notes.append([round(t, 3), 0.1, base + 12, 45, 4])
+for t in dedup:  # basic-pitch hears the intro drums as low notes (C2, D2, E2…): skip those
+    used.update(id(n) for n in bp_notes if abs(n.start - t) < 0.06 and n.pitch < 48)
 for n in bp_notes:
     if id(n) in used:
         continue

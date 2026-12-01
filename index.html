@@ -39,7 +39,7 @@
   <label><input id="glow" type="checkbox" checked> Color MIDI notes</label>
   <span id="legend"></span>
   <label><input id="inv" type="checkbox"> Invert</label>
-  <label><input id="drumsOn" type="checkbox"> Piano drums (intro)</label>
+  <label><input id="drumsOn" type="checkbox" checked> Beat (intro)</label>
   <button id="reroll">🎲 New pianos</button>
 </div>
 <div id="stage"><canvas id="cv"></canvas></div>
@@ -69,8 +69,8 @@ const PARTS = [
   { name: 'Guitars', rows: [0.42, 0.78], lo: 35, hi: 69, white: '#6fe3ff', whiteDown: '#1786a8', black: '#1fc8f0', blackDown: '#0d4f63' },
   { name: 'Bass',    rows: [0.78, 1.01], lo: 35, hi: 52, white: '#b99bff', whiteDown: '#6a3fd1', black: '#9466ff', blackDown: '#3b2380' },
 ];
-// percussion (intro) is drummed on every piano: kick = its lowest keys, snare = a slap in the middle, hi-hat = its top keys
-const PERC = { name: 'Percussion', white: '#fff27a', whiteDown: '#b8a800' };
+// intro beat: every piano flashes its lowest keys on each beat
+const PERC = { name: 'Beat', white: '#fff27a', whiteDown: '#b8a800' };
 const PERC_PART = 4;
 const partOfRow = r => PARTS.findIndex(p => r / R >= p.rows[0] && r / R < p.rows[1]);
 
@@ -200,7 +200,7 @@ function makePiano() {
   piano.volume.value = -6;
   // same piano, but the dampers drop almost instantly: short, dry hits that work as drums
   drums = new Tone.Sampler({ urls, baseUrl: base, release: 0.12 }).toDestination();
-  drums.volume.value = -14;
+  drums.volume.value = -8;
 }
 const midiName = p => Tone.Frequency(p, 'midi').toNote();
 
