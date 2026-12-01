@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Servidor local con soporte de Range (sin eso el navegador no deja adelantar el video).
-Uso: python3 serve.py  ->  http://localhost:8765
+"""Local server with Range support (without it the browser cannot seek the video).
+Usage: python3 serve.py  ->  http://localhost:8765
 """
 import http.server, os, re, sys
 

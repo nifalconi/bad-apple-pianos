@@ -1,11 +1,11 @@
-# Bad Apple!! en pianos
+# Bad Apple!! on pianos
 
-Muro de ~180 pianos (filas de pianos de 2 a 5 octavas, cada uno parte en una nota distinta: Do, Fa, La…).
-Cada tecla es un píxel: se aprieta si en ese punto del video hay negro. Las teclas que suenan en la canción se pintan rosado.
+A wall of ~180 pianos (rows of 2–5 octave pianos, each starting on a different note: C, F, A…).
+Every key is a pixel: it gets pressed when the video is black at that spot. Keys sounding in the song light up pink.
 
-- `python3 serve.py` → http://localhost:8765 (hace falta este servidor: el de `python -m http.server` no deja adelantar el video).
-- `bad_apple_arreglo.mid`: arreglo hecho a mano (midis101.com, 138 BPM): voces, guitarras, bajo y batería. `notes.js` lo pasa todo a piano: sin batería, cada instrumento con su volumen (la melodía más fuerte) y corrido +1,35 s, que es donde parte la canción en el video (medido comparando las notas del MIDI con el audio).
-- `bad_apple.mid`: primer intento, el audio convertido a MIDI con basic-pitch. Sonaba mal (mezcla los instrumentos y la batería en notas falsas); queda solo de referencia.
-- En "Ambos" la canción original suena al 25 % para que se oiga el piano.
-- El sonido de piano son muestras Salamander que se bajan de internet (Tone.js). Sin internet no suena el modo MIDI.
-- `bad_apple.mp4` viene de `archivo/dna-video/testdata/`.
+- `python3 serve.py` → http://localhost:8765 (use this server: `python -m http.server` can't seek the video).
+- `bad_apple_arreglo.mid`: hand-made arrangement (midis101.com, 138 BPM) with vocals, guitars, bass and drums. `notes.js` turns all of it into piano: no drums, per-instrument volume (melody loudest), shifted +1.35 s to where the song starts in the video (measured by matching the MIDI notes against the audio).
+- `bad_apple.mid`: first attempt, the audio transcribed to MIDI with basic-pitch. It sounded bad (instruments and drums become false notes); kept for reference only.
+- In "Both" mode the original song plays at 25% volume so the piano stands out.
+- Piano sound: Salamander samples downloaded from the internet (Tone.js). MIDI mode needs a connection.
+- `bad_apple.mp4` comes from `archivo/dna-video/testdata/`.

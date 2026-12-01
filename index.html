@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="es">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Bad Apple!! en pianos</title>
+<title>Bad Apple!! on pianos</title>
 <style>
   html, body { margin: 0; height: 100%; background: #0d0d10; color: #ddd; font: 13px system-ui, sans-serif; overflow: hidden; }
   #bar { position: fixed; left: 0; right: 0; top: 0; display: flex; gap: 12px; align-items: center; flex-wrap: wrap;
@@ -22,35 +22,35 @@
 </head>
 <body>
 <div id="bar">
-  <button id="play" class="main">▶ Tocar</button>
+  <button id="play" class="main">▶ Play</button>
   <input id="seek" type="range" min="0" max="1000" value="0">
   <span id="t">0:00 / 0:00</span>
-  <label>Sonido
+  <label>Sound
     <select id="sound">
       <option value="midi">Pianos (MIDI)</option>
-      <option value="orig">Audio original</option>
-      <option value="both">Ambos</option>
-      <option value="chaos">La imagen suena (caos)</option>
+      <option value="orig">Original audio</option>
+      <option value="both">Both</option>
+      <option value="chaos">The image plays (chaos)</option>
     </select>
   </label>
-  <label>Teclas por fila <input id="cols" type="range" min="40" max="220" value="128"><span id="colsv">128</span></label>
-  <label><input id="glow" type="checkbox" checked> Notas MIDI en color</label>
-  <label><input id="inv" type="checkbox"> Invertir</label>
-  <button id="reroll">🎲 Otros pianos</button>
+  <label>Keys per row <input id="cols" type="range" min="40" max="220" value="128"><span id="colsv">128</span></label>
+  <label><input id="glow" type="checkbox" checked> Color MIDI notes</label>
+  <label><input id="inv" type="checkbox"> Invert</label>
+  <button id="reroll">🎲 New pianos</button>
 </div>
 <div id="stage"><canvas id="cv"></canvas></div>
-<div id="msg">cargando…</div>
+<div id="msg">loading…</div>
 <video id="vid" src="bad_apple.mp4" playsinline preload="auto"></video>
 
 <script src="https://cdn.jsdelivr.net/npm/tone@14.8.49/build/Tone.js"></script>
 <script src="notes.js"></script>
 <script>
-// ---------- configuración ----------
-const KEY_ASPECT = 2.6;          // alto de una fila / ancho de una tecla blanca
+// ---------- settings ----------
+const KEY_ASPECT = 2.6;          // row height / white key width
 const VIDEO_ASPECT = 480 / 360;
-const WHITE_STEPS = [0, 2, 4, 5, 7, 9, 11];   // Do Re Mi Fa Sol La Si
-const HAS_BLACK = [1, 1, 0, 1, 1, 1, 0];      // ¿hay tecla negra a la derecha?
-const NOTE_NAMES = ['Do', 'Re', 'Mi', 'Fa', 'Sol', 'La', 'Si'];
+const WHITE_STEPS = [0, 2, 4, 5, 7, 9, 11];   // C D E F G A B
+const HAS_BLACK = [1, 1, 0, 1, 1, 1, 0];      // is there a black key to the right?
+const NOTE_NAMES = ['C', 'D', 'E', 'F', 'G', 'A', 'B'];
 
 const vid = document.getElementById('vid');
 const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
@@ -62,7 +62,7 @@ const NOTES = window.NOTES || [];
 let W = 128, R = 0, seed = 7;
 let rows = [];          // rows[r] = { white: [{pitch, start}], black: [pitch|-1] }
 let keyW = 8, rowH = 20;
-let prevWhite = null;   // para detectar teclas que se acaban de apretar (modo caos)
+let prevWhite = null;   // to detect keys that were just pressed (chaos mode)
 
 // ---------- pianos ----------
 function rng(s) { return () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296; }
@@ -75,9 +75,9 @@ function buildPianos() {
     const white = [], black = [];
     let x = 0;
     while (x < W) {
-      let len = 14 + Math.floor(rand() * 26);           // 2 a 5 octavas
-      if (W - x - len < 7) len = W - x;                  // no dejar pianitos ridículos al final
-      const s = Math.floor(rand() * 7);                  // parte en Do, Re, Mi, Fa…
+      let len = 14 + Math.floor(rand() * 26);           // 2 to 5 octaves
+      if (W - x - len < 7) len = W - x;                  // no tiny leftover pianos at the end
+      const s = Math.floor(rand() * 7);                  // starts on C, D, E, F…
       const span = Math.ceil((s + len) / 7);
       const maxOct = Math.max(1, 8 - span);
       const oct = 1 + Math.floor(rand() * Math.min(5, maxOct));
@@ -95,7 +95,7 @@ function buildPianos() {
   prevWhite = new Uint8Array(W * R);
   layout();
   const starts = rows.reduce((n, r) => n + r.white.filter(w => w.start).length, 0);
-  $('msg').textContent = `${starts} pianos · ${R} filas · ${W * R} teclas blancas · ${NOTES.length} notas del arreglo MIDI, todas en piano`;
+  $('msg').textContent = `${starts} pianos · ${R} rows · ${W * R} white keys · ${NOTES.length} MIDI notes, all on piano`;
 }
 
 function layout() {
@@ -110,7 +110,7 @@ function layout() {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 }
 
-// ---------- muestreo del video ----------
+// ---------- video sampling ----------
 function sample() {
   sctx.drawImage(vid, 0, 0, sampleCv.width, sampleCv.height);
   return sctx.getImageData(0, 0, sampleCv.width, sampleCv.height).data;
@@ -121,14 +121,14 @@ function dark(px, x, y) {
   return $('inv').checked ? v > 0.5 : v < 0.5;
 }
 
-// ---------- notas MIDI que suenan ahora ----------
+// ---------- MIDI notes sounding now ----------
 function activePitches(t) {
   const on = new Set();
   for (const [s, d, p] of NOTES) { if (s > t) break; if (t < s + d) on.add(p); }
   return on;
 }
 
-// ---------- dibujo ----------
+// ---------- drawing ----------
 function draw() {
   const px = vid.readyState >= 2 ? sample() : null;
   const glow = $('glow').checked ? activePitches(vid.currentTime) : new Set();
@@ -161,7 +161,7 @@ function draw() {
   return onsets;
 }
 
-// ---------- sonido ----------
+// ---------- sound ----------
 let piano = null, lastT = 0, lastChaos = 0;
 function makePiano() {
   if (piano || !window.Tone) return;
@@ -177,9 +177,9 @@ const midiName = p => Tone.Frequency(p, 'midi').toNote();
 function playSound(onsets) {
   const mode = $('sound').value, t = vid.currentTime;
   vid.muted = !(mode === 'orig' || mode === 'both');
-  vid.volume = mode === 'both' ? 0.25 : 1;          // en "Ambos" la canción original va bajita
+  vid.volume = mode === 'both' ? 0.25 : 1;          // in "Both" the original song plays quietly
   if (!piano || !piano.loaded || vid.paused) { lastT = t; return; }
-  if (t < lastT || t - lastT > 0.5) lastT = t;          // salto en la barra: no tocar todo de golpe
+  if (t < lastT || t - lastT > 0.5) lastT = t;          // seek jump: don't fire every note at once
   if (mode === 'midi' || mode === 'both') {
     for (const [s, d, p, v] of NOTES) {
       if (s > t) break;
@@ -194,7 +194,7 @@ function playSound(onsets) {
   lastT = t;
 }
 
-// ---------- loop y UI ----------
+// ---------- loop & UI ----------
 const fmt = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 function loop() {
   const onsets = draw();
@@ -209,8 +209,8 @@ function loop() {
 let seeking = false;
 $('play').onclick = async () => {
   if (window.Tone) { await Tone.start(); makePiano(); }
-  if (vid.paused) { await vid.play(); $('play').textContent = '❚❚ Pausa'; }
-  else { vid.pause(); $('play').textContent = '▶ Tocar'; }
+  if (vid.paused) { await vid.play(); $('play').textContent = '❚❚ Pause'; }
+  else { vid.pause(); $('play').textContent = '▶ Play'; }
 };
 $('seek').oninput = () => { seeking = true; if (vid.duration) vid.currentTime = $('seek').value / 1000 * vid.duration; };
 $('seek').onchange = () => { seeking = false; };
@@ -221,7 +221,7 @@ addEventListener('keydown', e => { if (e.code === 'Space') { e.preventDefault();
 let hideTimer;
 addEventListener('mousemove', () => { $('bar').classList.remove('hide'); clearTimeout(hideTimer);
   hideTimer = setTimeout(() => !vid.paused && $('bar').classList.add('hide'), 2500); });
-vid.onended = () => { $('play').textContent = '▶ Tocar'; };
+vid.onended = () => { $('play').textContent = '▶ Play'; };
 
 buildPianos();
 loop();
