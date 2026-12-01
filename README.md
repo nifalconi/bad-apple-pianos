@@ -1,4 +1,4 @@
-# Bad Apple!! but the notes are played on pixels and the pixels are pianos
+# Bad Apple!! but the pixels are piano keys and we play the music on them
 
 A wall of ~180 pianos (rows of 2–5 octave pianos, each starting on a different note: C, F, A…).
 Two modes (⚙ Settings → Mode):
