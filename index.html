@@ -16,8 +16,12 @@
   #t { font-variant-numeric: tabular-nums; min-width: 84px; }
   #stage { position: absolute; inset: 0; display: grid; place-items: center; }
   canvas { display: block; }
-  #legend { display: flex; gap: 10px; }
-  #legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+  /* live legend: always visible (the bar hides while playing); each part lights up when it plays */
+  #legend { position: fixed; left: 0; right: 0; display: flex; justify-content: center; gap: 22px; padding: 6px 0 4px; z-index: 1; }
+  #legend .part { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 12px; letter-spacing: .3px;
+                  opacity: .35; transition: opacity .08s; }
+  #legend .chip { width: 64px; height: 8px; border-radius: 4px; transform-origin: center; }
+  #legend .on { opacity: 1; }
   #msg { position: fixed; bottom: 10px; left: 12px; opacity: .55; font-size: 12px; }
   video { display: none; }
 </style>
@@ -43,9 +47,7 @@
   </label>
   <label>Keys per row <input id="cols" type="range" min="40" max="220" value="128"><span id="colsv">128</span></label>
   <label><input id="glow" type="checkbox" checked> Color MIDI notes</label>
-  <span id="legend"></span>
   <label><input id="inv" type="checkbox"> Invert</label>
-  <label><input id="drumsOn" type="checkbox" checked> Percussion</label>
   <label>Drum look
     <select id="drumLook">
       <option value="frame">Line under each piano</option>
@@ -55,6 +57,7 @@
   </label>
   <button id="reroll">🎲 New pianos</button>
 </div>
+<div id="legend"></div>
 <div id="stage"><canvas id="cv"></canvas></div>
 <div id="msg">loading…</div>
 <video id="vid" src="bad_apple.mp4" playsinline preload="auto"></video>
@@ -131,8 +134,9 @@ function buildPianos() {
 
 function layout() {
   const top = $('bar').offsetHeight;
-  $('stage').style.top = top + 'px';
-  const availW = innerWidth - 16, availH = innerHeight - top - 16;
+  $('legend').style.top = top + 'px';
+  $('stage').style.top = top + $('legend').offsetHeight + 'px';
+  const availW = innerWidth - 16, availH = innerHeight - top - $('legend').offsetHeight - 16;
   keyW = Math.min(availW / W, availH / (R * KEY_ASPECT));
   rowH = keyW * KEY_ASPECT;
   const dpr = devicePixelRatio || 1;
@@ -247,8 +251,10 @@ function drawMode2(px, glowAll, drumLook) {
 // ---------- drawing ----------
 function draw() {
   const px = vid.readyState >= 2 ? sample() : null;
-  const glowAll = $('glow').checked ? activePitches(vid.currentTime) : Object.assign(PARTS.map(() => new Set()), { kick: 0, other: 0 });
-  const drumLook = $('drumsOn').checked ? $('drumLook').value : 'none';
+  const glowAll = activePitches(vid.currentTime);
+  if (!$('glow').checked) PARTS.forEach((_, i) => glowAll[i].clear());   // mode 1: hide part colors on keys
+  const drumLook = $('drumLook').value;
+  updateLegend(glowAll);
   if ($('mode').value === '2') { drawMode2(px, glowAll, drumLook); return []; }
   const gap = Math.max(1, rowH * 0.14), kh = rowH - gap, bw = keyW * 0.62, bh = kh * 0.6;
   const onsets = [];
@@ -315,7 +321,6 @@ function playSound(onsets) {
     for (const [s, d, p, v, part] of NOTES) {
       if (s > t) break;
       if (s <= lastT) continue;
-      if (part === PERC_PART && !$('drumsOn').checked) continue;
       const inst = part === PERC_PART && drums && drums.loaded ? drums : piano;
       inst.triggerAttackRelease(midiName(p), d, undefined, v / 127);
     }
@@ -357,7 +362,28 @@ addEventListener('mousemove', () => { $('bar').classList.remove('hide'); clearTi
   hideTimer = setTimeout(() => !vid.paused && $('bar').classList.add('hide'), 2500); });
 vid.onended = () => { $('play').textContent = '▶ Play'; };
 
-$('legend').innerHTML = [...PARTS, PERC].map(p => `<span><i style="background:${p.white}"></i>${p.name}</span>`).join('');
+$('legend').innerHTML = [...PARTS, PERC].map((p, i) =>
+  `<div class="part" id="lg${i}"><div class="chip" style="background:${p.white}"></div>${p.name}</div>`).join('');
+// how loud each part is right now (0..1): the legend chip lights and swells with it
+function partLevels(t) {
+  const lv = new Float32Array(PARTS.length);
+  for (const [s, d, , v, part] of NOTES) {
+    if (s > t) break;
+    if (part === PERC_PART || t > s + d + 0.15) continue;
+    const age = t - s, e = (age < 0.05 ? 1 : 0.55 + 0.45 * Math.exp(-(age - 0.05) / 0.2)) * (0.6 + 0.4 * v / 127);
+    if (e > lv[part]) lv[part] = e;
+  }
+  return lv;
+}
+function updateLegend(glowAll) {
+  const lv = partLevels(vid.currentTime);
+  [...lv, Math.max(glowAll.kick || 0, (glowAll.other || 0) * 0.7)].forEach((e, i) => {
+    const el = $('lg' + i);
+    el.style.opacity = 0.3 + 0.7 * Math.min(1, e);
+    el.firstChild.style.transform = `scaleY(${1 + 1.2 * e})`;
+    el.firstChild.style.boxShadow = e > 0.05 ? `0 0 ${Math.round(12 * e)}px ${el.firstChild.style.background}` : 'none';
+  });
+}
 buildPianos();
 loop();
 </script>
