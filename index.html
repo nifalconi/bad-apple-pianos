@@ -109,11 +109,11 @@ const PARTS = [
 // percussion is shown without covering the image: a fading line under every piano
 // (full width on the kick, middle third on claps/congas), or a soft tint on one key
 const PERC = { name: 'Percussion', white: '#fff27a', rgb: '255,242,122' };
-const DRUM_FADE = 0.22;  // seconds
-// drum hit on one key: solid yellow with a white-hot core, fading out
+const DRUM_FADE = 0.15;  // seconds
+// drum hit on one key: a light yellow tint with a faint core, fading out quickly
 function drumTint(x, y, w, h, a) {
-  ctx.fillStyle = `rgba(${PERC.rgb},${0.9 * a})`; ctx.fillRect(x, y, w, h);
-  ctx.fillStyle = `rgba(255,255,255,${0.7 * a})`; ctx.fillRect(x + w * 0.2, y + h * 0.15, w * 0.6, h * 0.7);
+  ctx.fillStyle = `rgba(${PERC.rgb},${0.5 * a})`; ctx.fillRect(x, y, w, h);
+  ctx.fillStyle = `rgba(255,255,255,${0.25 * a})`; ctx.fillRect(x + w * 0.25, y + h * 0.2, w * 0.5, h * 0.6);
 }
 const PERC_PART = 4;
 const partOfRow = r => PARTS.findIndex(p => r / R >= p.rows[0] && r / R < p.rows[1]);
@@ -260,8 +260,9 @@ function drawMode2(px, glowAll, drumLook) {
       ctx.fillStyle = fill;
       ctx.fillRect(x * keyW + (w.start ? 1.5 : 0.5), y + dy, keyW - (w.start ? 2 : 1), kh - dy);
       if (drumLook === 'soft') {
-        const a = w.k === 0 ? glowAll.kick : w.k === Math.floor(w.len / 2) ? glowAll.other : 0;
-        if (a > 0) drumTint(x * keyW + 0.5, y + dy, keyW - 1, kh - dy, a);
+        const a = w.k === 0 ? glowAll.kick : w.k === Math.floor(w.len / 2) ? glowAll.other * 0.5 : 0;
+        // drums only tint lit keys: the dark ones stay dark so the image keeps its shape
+        if (a > 0 && inImg) drumTint(x * keyW + 0.5, y + dy, keyW - 1, kh - dy, a);
       } else if (drumLook === 'frame') {
         const third = w.len / 3, inMid = w.k >= third && w.k < 2 * third;
         const a = Math.max(glowAll.kick, inMid ? glowAll.other * 0.7 : 0);
@@ -303,8 +304,8 @@ function draw() {
       const dy = down ? kh * 0.06 : 0;
       ctx.fillRect(x * keyW + (w.start ? 1.5 : 0.5), y + dy, keyW - (w.start ? 2 : 1), kh - dy);
       if (drumLook === 'soft') {
-        const a = w.k === 0 ? glowAll.kick : w.k === Math.floor(w.len / 2) ? glowAll.other : 0;
-        if (a > 0) drumTint(x * keyW + 0.5, y + dy, keyW - 1, kh - dy, a);
+        const a = w.k === 0 ? glowAll.kick : w.k === Math.floor(w.len / 2) ? glowAll.other * 0.5 : 0;
+        if (a > 0 && !down) drumTint(x * keyW + 0.5, y + dy, keyW - 1, kh - dy, a);
       } else if (drumLook === 'frame') {
         // the gap under the keys is not part of the image, so the image stays clean
         const third = w.len / 3, inMid = w.k >= third && w.k < 2 * third;
