@@ -68,6 +68,9 @@ const PARTS = [
   { name: 'Guitars', rows: [0.42, 0.78], lo: 35, hi: 69, white: '#6fe3ff', whiteDown: '#1786a8', black: '#1fc8f0', blackDown: '#0d4f63' },
   { name: 'Bass',    rows: [0.78, 1.01], lo: 35, hi: 52, white: '#b99bff', whiteDown: '#6a3fd1', black: '#9466ff', blackDown: '#3b2380' },
 ];
+// percussion (intro) is drummed on every piano: kick = its lowest keys, snare = a slap in the middle, hi-hat = its top keys
+const PERC = { name: 'Percussion', white: '#fff27a', whiteDown: '#b8a800' };
+const PERC_PART = 4;
 const partOfRow = r => PARTS.findIndex(p => r / R >= p.rows[0] && r / R < p.rows[1]);
 
 let W = 128, R = 0, seed = 7;
@@ -96,7 +99,7 @@ function buildPianos() {
       for (let k = 0; k < len; k++) {
         const idx = s + k, letter = idx % 7, o = oct + Math.floor(idx / 7);
         const pitch = 12 * (o + 1) + WHITE_STEPS[letter];
-        white.push({ pitch, start: k === 0, name: NOTE_NAMES[letter] });
+        white.push({ pitch, start: k === 0, name: NOTE_NAMES[letter], k, len });
         black.push(HAS_BLACK[letter] && k < len - 1 ? pitch + 1 : -1);
       }
       x += len;
@@ -136,8 +139,17 @@ function dark(px, x, y) {
 // ---------- MIDI notes sounding now ----------
 function activePitches(t) {
   const on = PARTS.map(() => new Set());
-  for (const [s, d, p, , part] of NOTES) { if (s > t) break; if (t < s + d) on[part].add(p); }
+  on.kick = on.snare = on.hat = false;
+  for (const [s, d, p, , part] of NOTES) {
+    if (s > t) break;
+    if (t >= s + Math.max(d, 0.09)) continue;           // keep drum flashes visible for a few frames
+    if (part === PERC_PART) { if (p < 40) on.kick = true; else if (p < 100) on.snare = true; else on.hat = true; }
+    else on[part].add(p);
+  }
   return on;
+}
+function percHit(on, w) {
+  return (on.kick && w.k < 4) || (on.snare && Math.abs(w.k - (w.len - 1) / 2) < 3) || (on.hat && w.k >= w.len - 2);
 }
 
 // ---------- drawing ----------
@@ -156,8 +168,9 @@ function draw() {
       const i = r * W + x;
       if (down && !prevWhite[i]) onsets.push(w.pitch);
       prevWhite[i] = down;
-      const lit = glow.has(w.pitch);
-      ctx.fillStyle = lit ? (down ? c.whiteDown : c.white) : (down ? '#1c1b22' : '#eee9dc');
+      const lit = glow.has(w.pitch), drum = $('glow').checked && percHit(glowAll, w);
+      ctx.fillStyle = drum ? (down ? PERC.whiteDown : PERC.white)
+                    : lit ? (down ? c.whiteDown : c.white) : (down ? '#1c1b22' : '#eee9dc');
       const dy = down ? kh * 0.06 : 0;
       ctx.fillRect(x * keyW + (w.start ? 1.5 : 0.5), y + dy, keyW - (w.start ? 2 : 1), kh - dy);
     }
@@ -174,6 +187,7 @@ function draw() {
 }
 
 // ---------- sound ----------
+let drums = null;
 let piano = null, lastT = 0, lastChaos = 0;
 function makePiano() {
   if (piano || !window.Tone) return;
@@ -183,6 +197,9 @@ function makePiano() {
    'C5','D#5','F#5','A5','C6','D#6','F#6','A6','C7','D#7','F#7','A7','C8'].forEach(n => urls[n] = n.replace('#', 's') + '.mp3');
   piano = new Tone.Sampler({ urls, baseUrl: base, release: 1 }).toDestination();
   piano.volume.value = -6;
+  // same piano, but the dampers drop almost instantly: short, dry hits that work as drums
+  drums = new Tone.Sampler({ urls, baseUrl: base, release: 0.04 }).toDestination();
+  drums.volume.value = -4;
 }
 const midiName = p => Tone.Frequency(p, 'midi').toNote();
 
@@ -193,9 +210,11 @@ function playSound(onsets) {
   if (!piano || !piano.loaded || vid.paused) { lastT = t; return; }
   if (t < lastT || t - lastT > 0.5) lastT = t;          // seek jump: don't fire every note at once
   if (mode === 'midi' || mode === 'both') {
-    for (const [s, d, p, v] of NOTES) {
+    for (const [s, d, p, v, part] of NOTES) {
       if (s > t) break;
-      if (s > lastT) piano.triggerAttackRelease(midiName(p), d, undefined, v / 127);
+      if (s <= lastT) continue;
+      const inst = part === PERC_PART && drums && drums.loaded ? drums : piano;
+      inst.triggerAttackRelease(midiName(p), d, undefined, v / 127);
     }
   }
   if (mode === 'chaos' && onsets.length && performance.now() - lastChaos > 60) {
@@ -235,7 +254,7 @@ addEventListener('mousemove', () => { $('bar').classList.remove('hide'); clearTi
   hideTimer = setTimeout(() => !vid.paused && $('bar').classList.add('hide'), 2500); });
 vid.onended = () => { $('play').textContent = '▶ Play'; };
 
-$('legend').innerHTML = PARTS.map(p => `<span><i style="background:${p.white}"></i>${p.name}</span>`).join('');
+$('legend').innerHTML = [...PARTS, PERC].map(p => `<span><i style="background:${p.white}"></i>${p.name}</span>`).join('');
 buildPianos();
 loop();
 </script>
