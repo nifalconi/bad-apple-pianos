@@ -36,7 +36,7 @@ for idx, (part, shift, gain) in TRACKS.items():
 
 # ---------- intro: from a second, fuller MIDI ----------
 # bad_apple_full.mid (github.com/Handhule90/badapple-midi) has the intro the arrangement lacks:
-# drums from bar 1, synth and bass from 15 s. Its tempo event sits on track 1, which pretty_midi
+# drums from bar 1 (used for the whole song), synth and bass from 15 s. Its tempo event sits on track 1, which pretty_midi
 # ignores (reads 120 BPM), so times are rescaled to the real 138 BPM. Same 1.35 s offset (measured).
 FULL_SCALE = 120 / 138
 full = pretty_midi.PrettyMIDI("bad_apple_full.mid")
@@ -46,7 +46,7 @@ drum_track = full.instruments[0]
 DRUM_MAP = {35: (39, 80), 36: (39, 80), 39: (46, 58), 63: (51, 40)}
 for n in drum_track.notes:
     t = n.start * FULL_SCALE + OFFSET
-    if t < INTRO_END and n.pitch in DRUM_MAP:
+    if n.pitch in DRUM_MAP:  # the whole song (the page has a checkbox to mute it)
         pitch, vel = DRUM_MAP[n.pitch]
         notes.append([round(t, 3), 0.12, pitch, vel, 4])
 # synth and bass of the intro (the arrangement only has a pad there)
