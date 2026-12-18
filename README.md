@@ -1,5 +1,7 @@
 # Bad Apple!! but the pixels are piano keys and we play the music on them
 
+**▶ Live: https://nifalconi.github.io/bad-apple-pianos/**
+
 A wall of ~180 pianos (rows of 2–5 octave pianos, each starting on a different note: C, F, A…).
 Two modes (⚙ Settings → Mode):
 
